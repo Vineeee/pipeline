@@ -84,3 +84,10 @@ LOGGING = {
         },
     },
 }
+
+# Cache - Dummy cache (no caching) for development
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.dummy.DummyCache',
+    }
+}

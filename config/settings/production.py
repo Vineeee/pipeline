@@ -3,6 +3,7 @@ Django settings - Production environment.
 """
 
 from .base import *
+import logging
 
 # Debug MUST be False in production
 DEBUG = False

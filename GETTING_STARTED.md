@@ -147,10 +147,10 @@ python manage.py showmigrations
 - [x] Git initialisé avec branches main et develop
 - [x] .gitignore configuré
 - [x] .env.example créé
-- [ ] Python installé (À FAIRE)
-- [ ] Environnement virtuel créé (À FAIRE après Python)
-- [ ] Dépendances installées (À FAIRE après Python)
-- [ ] Serveur de dev lancé (À FAIRE après Python)
+- [x] Python installé (À FAIRE)
+- [x] Environnement virtuel créé (À FAIRE après Python)
+- [x] Dépendances installées (À FAIRE après Python)
+- [x] Serveur de dev lancé (À FAIRE après Python)
 
 ## 🎯 Prochaines étapes
 
