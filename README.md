@@ -135,8 +135,12 @@ pre-commit run --all-files
   - SQLite en développement (léger et simple)
   - Scripts d'installation automatique (Windows + Linux/macOS)
   - PostgreSQL optionnel pour dev
-  - Voir [PHASE4_SETUP.md](PHASE4_SETUP.md) pour les détails
-
+  - Voir [PHASE4_SETUP.md](PHASE4_SETUP.md) pour les détails- ✅ **Phase 5**: CI/CD avec GitHub Actions
+  - Workflow CI : Tests, linting, sécurité
+  - Workflow Deploy : Déploiement automatique Render
+  - Matrix tests Python 3.11 + 3.12
+  - Services PostgreSQL + Redis dans le cloud
+  - Voir [PHASE5_CICD.md](PHASE5_CICD.md) pour les détails
 ## 📚 Documentation Complète
 
 Consultez [PIPELINE_DJANGO.md](PIPELINE_DJANGO.md) pour:
@@ -168,10 +172,11 @@ Voir [PIPELINE_DJANGO.md](PIPELINE_DJANGO.md) pour continuer avec:
 - ✅ Phase 2: Qualité de code (Black, Ruff, pre-commit) - **TERMINÉ**
 - ✅ Phase 3: Tests automatisés (pytest, Factory Boy) - **TERMINÉ**
 - ✅ Phase 4: Configuration locale sans Docker - **TERMINÉ**
-- ⏭️ Phase 5: CI/CD (GitHub Actions) - **SUIVANT**
-- Phase 6: Déploiement (Render)
-- Phase 7: Monitoring & logs (Sentry)
-- Phases 8-10: Performance, sécurité, documentation
+- ✅ Phase 5: CI/CD (GitHub Actions) - **TERMINÉ**
+- ⏭️ Phase 6: Configuration environnements (django-environ) - **SUIVANT**
+- Phase 7: Déploiement (Render)
+- Phase 8: Monitoring & logs (Sentry)
+- Phases 9-10: Migrations, documentation
 
 ## 🚀 Démarrage Rapide
 
