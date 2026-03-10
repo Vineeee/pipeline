@@ -11,9 +11,7 @@ pip install -r requirements\local.txt
 ```
 
 Cela installe automatiquement :
-- ✅ **Ruff** - Linter ultra-rapide
-- ✅ **Black** - Formateur de code
-- ✅ **isort** - Trieur d'imports
+- ✅ **Ruff** - Linter, formateur et trieur d’imports ultra-rapide
 - ✅ **mypy** - Vérificateur de types
 - ✅ **pytest** - Framework de tests
 - ✅ **pre-commit** - Gestionnaire de hooks Git
@@ -40,9 +38,9 @@ pre-commit run --all-files
 ```
 
 Désormais, à chaque `git commit`, le code sera automatiquement :
-- ✅ Formaté avec Black
-- ✅ Imports triés avec isort
-- ✅ Vérifié avec Ruff
+- ✅ Formaté avec Ruff
+- ✅ Imports triés avec Ruff
+- ✅ Vérifié avec Ruff (linting)
 - ✅ Contrôlé pour sécurité avec Bandit
 
 ### 2. Commandes Manuelles
@@ -60,27 +58,17 @@ ruff check apps\ config\ --fix
 ruff check apps\users\models.py
 ```
 
-#### Black (Formatage)
+#### Ruff (Formatage)
 
 ```cmd
-# Formater tout le code
-black apps\ config\
+# Formater tout le code (remplace Black)
+ruff format apps\ config\
 
 # Vérifier sans modifier
-black --check apps\ config\
+ruff format --check apps\ config\
 
 # Formater un fichier
-black apps\users\models.py
-```
-
-#### isort (Imports)
-
-```cmd
-# Trier tous les imports
-isort apps\ config\
-
-# Vérifier sans modifier
-isort --check-only apps\ config\
+ruff format apps\users\models.py
 ```
 
 #### mypy (Types)
@@ -99,7 +87,7 @@ Script pour vérifier la qualité globale :
 
 ```cmd
 # Windows
-ruff check apps\ config\ && black --check apps\ config\ && isort --check-only apps\ config\ && mypy apps\ config\
+ruff check apps\ config\ ; ruff format --check apps\ config\ ; mypy apps\ config\
 ```
 
 ## 📊 Workflow de Développement Recommandé
@@ -108,8 +96,7 @@ ruff check apps\ config\ && black --check apps\ config\ && isort --check-only ap
 
 ```cmd
 # 1. Formater le code
-black apps\ config\
-isort apps\ config\
+ruff format apps\ config\
 
 # 2. Vérifier avec Ruff
 ruff check apps\ config\ --fix
@@ -128,26 +115,23 @@ git commit -m "feat: ajout nouvelle fonctionnalité"
 ### Pendant le développement :
 
 Configurez votre éditeur pour :
-- Formater à la sauvegarde (Black)
+- Formater à la sauvegarde (Ruff)
 - Afficher les erreurs Ruff en temps réel
-- Trier les imports automatiquement
+- Trier les imports automatiquement (Ruff)
 
-**VS Code** : Installez les extensions
-- Python
-- Ruff
-- Black Formatter
+**VS Code** : Installez l'extension
+- Ruff (charliermarsh.ruff)
 
 Ajoutez dans `.vscode/settings.json` :
 ```json
 {
     "python.linting.enabled": true,
-    "python.linting.ruffEnabled": true,
-    "editor.formatOnSave": true,
-    "python.formatting.provider": "black",
     "[python]": {
-        "editor.defaultFormatter": "ms-python.black-formatter",
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.formatOnSave": true,
         "editor.codeActionsOnSave": {
-            "source.organizeImports": true
+            "source.organizeImports": true,
+            "source.fixAll": true
         }
     }
 }
@@ -156,9 +140,9 @@ Ajoutez dans `.vscode/settings.json` :
 ## 🎯 Standards de Code
 
 ### Longueur de ligne : 88 caractères
-Configuré dans Black et Ruff.
+Configuré dans Ruff.
 
-### Import Order (isort)
+### Import Order (Ruff)
 ```python
 # 1. Future imports
 from __future__ import annotations
@@ -213,13 +197,10 @@ module = ["problematic_module.*"]
 ignore_missing_imports = true
 ```
 
-### "Line too long" malgré Black
+### "Line too long" malgré Ruff format
 
-Ruff et Black devraient s'aligner. Vérifiez `pyproject.toml` :
+Ruff format respecte la limite de 88 caractères. Vérifiez `pyproject.toml` :
 ```toml
-[tool.black]
-line-length = 88
-
 [tool.ruff]
 line-length = 88
 ```
@@ -230,14 +211,14 @@ Désactivez mypy dans `.pre-commit-config.yaml` (section commentée).
 
 ### Import order conflicts
 
-isort est configuré avec `profile = "black"`, il ne devrait pas y avoir de conflits.
+Ruff intègre le tri des imports avec la règle "I". La configuration est dans `[tool.ruff.lint.isort]`.
 
 ## 📈 Métriques de Qualité
 
 ### À chaque commit :
 - ✅ **0 erreur** Ruff
-- ✅ **0 erreur** Black
-- ✅ **Imports** triés
+- ✅ **Code formaté** avec Ruff
+- ✅ **Imports** triés avec Ruff
 - ✅ **Tests** passent (Phase 3)
 - ✅ **Coverage** ≥ 80% (Phase 3)
 
@@ -278,14 +259,12 @@ problematic_type = something  # type: ignore[attr-defined]
 pre-commit autoupdate
 
 # Mettre à jour packages
-pip install --upgrade ruff black isort mypy pytest
+pip install --upgrade ruff mypy pytest
 ```
 
 ## 📚 Documentation
 
 - [Ruff](https://docs.astral.sh/ruff/)
-- [Black](https://black.readthedocs.io/)
-- [isort](https://pycqa.github.io/isort/)
 - [mypy](https://mypy.readthedocs.io/)
 - [pre-commit](https://pre-commit.com/)
 
@@ -295,8 +274,7 @@ pip install --upgrade ruff black isort mypy pytest
 - [x] `.pre-commit-config.yaml` créé
 - [x] `pytest.ini` créé
 - [ ] Pre-commit hooks installés (`pre-commit install`)
-- [ ] Code formaté (`black apps/ config/`)
-- [ ] Imports triés (`isort apps/ config/`)
+- [ ] Code formaté (`ruff format apps/ config/`)
 - [ ] Linting passé (`ruff check apps/ config/`)
 
 ## 🎓 Prochaines Étapes

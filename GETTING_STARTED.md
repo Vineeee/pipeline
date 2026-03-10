@@ -114,10 +114,10 @@ Ouvrez votre navigateur et allez sur:
 
 - **Admin Django** : http://localhost:8000/admin/
   - Connectez-vous avec le superutilisateur créé
-  
+
 - **Documentation API (Swagger)** : http://localhost:8000/api/docs/
   - Interface interactive pour tester l'API
-  
+
 - **Documentation API (ReDoc)** : http://localhost:8000/api/redoc/
   - Documentation alternative plus élégante
 
@@ -157,7 +157,7 @@ python manage.py showmigrations
 Une fois Python installé et le serveur lancé, vous pourrez passer à :
 
 ### Phase 2 : Qualité de code
-- Configuration Black, Ruff, isort, mypy
+- Configuration Ruff (linting, formatage, tri imports), mypy
 - Pre-commit hooks
 - Standards de code automatisés
 

@@ -68,7 +68,7 @@ Accédez à:
 pipeline/
 ├── apps/                      # Applications Django
 ├── config/                    # Configuration
-│   ├── settings/             
+│   ├── settings/  
 │   │   ├── base.py           # Settings communs
 │   │   ├── local.py          # Développement
 │   │   └── production.py     # Production
@@ -101,16 +101,41 @@ python manage.py shell
 # Collecter fichiers statiques
 python manage.py collectstatic
 
-# Lancer tests (après installation de pytest)
+# Lancer tous les tests
 pytest
 
+# Tests avec coverage
+pytest --cov=apps --cov-report=html
+
+# Tests spécifiques
+pytest tests/test_models.py
+pytest tests/test_api_users.py -v
+
 # Formater le code
-black apps\ config\
-isort apps\ config\
+ruff format apps\ config\ tests\
 
 # Linter
-ruff check apps\ config\
+ruff check apps\ config\ tests\
+
+# Hook pre-commit
+pre-commit install
+pre-commit run --all-files
 ```
+
+## ✅ Phases complétées
+
+- ✅ **Phase 1**: Structure projet Django + DRF + Git
+- ✅ **Phase 2**: Qualité de code (Ruff: linting + formatage + imports, mypy, pre-commit)
+- ✅ **Phase 3**: Tests automatisés + App Users
+  - 41+ tests (pytest-django, Factory Boy)
+  - Modèle User personnalisé (authentification par email)
+  - API REST complète avec JWT
+  - Voir [PHASE3_TESTS.md](PHASE3_TESTS.md) pour les détails
+- ✅ **Phase 4**: Configuration locale sans Docker
+  - SQLite en développement (léger et simple)
+  - Scripts d'installation automatique (Windows + Linux/macOS)
+  - PostgreSQL optionnel pour dev
+  - Voir [PHASE4_SETUP.md](PHASE4_SETUP.md) pour les détails
 
 ## 📚 Documentation Complète
 
@@ -139,10 +164,29 @@ https://visualstudio.microsoft.com/visual-cpp-build-tools/
 ## 📝 Prochaines étapes
 
 Voir [PIPELINE_DJANGO.md](PIPELINE_DJANGO.md) pour continuer avec:
-- Phase 2: Qualité de code (Black, Ruff, pre-commit)
-- Phase 3: Tests automatisés (pytest)
-- Phase 4: Docker
-- Phase 5: CI/CD
+- ✅ Phase 1: Structure projet + DRF - **TERMINÉ**
+- ✅ Phase 2: Qualité de code (Black, Ruff, pre-commit) - **TERMINÉ**
+- ✅ Phase 3: Tests automatisés (pytest, Factory Boy) - **TERMINÉ**
+- ✅ Phase 4: Configuration locale sans Docker - **TERMINÉ**
+- ⏭️ Phase 5: CI/CD (GitHub Actions) - **SUIVANT**
+- Phase 6: Déploiement (Render)
+- Phase 7: Monitoring & logs (Sentry)
+- Phases 8-10: Performance, sécurité, documentation
+
+## 🚀 Démarrage Rapide
+
+**Installation automatique (recommandé)** :
+```cmd
+scripts\setup_local.bat
+```
+
+Puis :
+```cmd
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+Voir [PHASE4_SETUP.md](PHASE4_SETUP.md) pour plus de détails.
 
 ## 📄 License
 

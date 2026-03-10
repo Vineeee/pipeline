@@ -57,17 +57,15 @@ Types de branches :
 ### 2. Développer
 
 Respectez les standards :
-- ✅ Code formaté avec Black
-- ✅ Imports triés avec isort
+- ✅ Code formaté avec Ruff
 - ✅ Lint avec Ruff (0 erreur)
 - ✅ Tests ajoutés ou mis à jour
 - ✅ Coverage maintenu ≥ 80%
 
 Commandes utiles :
 ```cmd
-# Formater
-black apps\ config\
-isort apps\ config\
+# Formater et trier imports
+ruff format apps\ config\
 
 # Vérifier
 ruff check apps\ config\
@@ -119,8 +117,7 @@ Sur GitHub :
 
 Avant de créer votre PR :
 
-- [ ] Code formaté (`black apps/ config/`)
-- [ ] Imports triés (`isort apps/ config/`)
+- [ ] Code formaté (`ruff format apps/ config/`)
 - [ ] Lint passé (`ruff check apps/ config/`)
 - [ ] Tests ajoutés/mis à jour
 - [ ] Tous les tests passent (`pytest`)
@@ -172,7 +169,7 @@ pytest -m "not slow"
 ### Python
 
 - **Version** : Python 3.11+
-- **Style** : Black (88 caractères)
+- **Style** : Ruff format (88 caractères)
 - **Linting** : Ruff
 - **Types** : Optionnels mais encouragés (mypy)
 

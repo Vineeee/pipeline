@@ -104,13 +104,13 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    
+
     # Third party
     'rest_framework',
     'rest_framework_simplejwt',
     'django_filters',
     'corsheaders',
-    
+
     # Local apps
     'apps.users',
     'apps.core',
@@ -224,8 +224,6 @@ htmlcov/
 
 # Code quality
 ruff>=0.3.0
-black>=24.0
-isort>=5.13
 mypy>=1.8
 
 # Django stubs for mypy
@@ -235,24 +233,6 @@ djangorestframework-stubs>=3.14
 
 **Configuration** (`pyproject.toml`):
 ```toml
-[tool.black]
-line-length = 88
-target-version = ['py311', 'py312']
-exclude = '''
-/(
-    \.git
-  | \.venv
-  | migrations
-  | __pycache__
-)/
-'''
-
-[tool.isort]
-profile = "black"
-line_length = 88
-skip_gitignore = true
-known_first_party = ["apps", "config"]
-
 [tool.ruff]
 line-length = 88
 target-version = "py311"
@@ -267,15 +247,22 @@ select = [
     "UP",     # pyupgrade
     "SIM",    # flake8-simplify
 ]
-ignore = ["E501"]  # line too long (handled by black)
+ignore = ["E501"]  # line too long (handled by ruff format)
 exclude = [
     "migrations/",
     ".venv/",
     "__pycache__/",
 ]
 
-[tool.ruff.per-file-ignores]
+[tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -294,11 +281,8 @@ django_settings_module = "config.settings.local"
 
 **Commandes de vérification**:
 ```bash
-# Formatage
-black apps/ config/
-
-# Tri des imports
-isort apps/ config/
+# Formatage et tri des imports
+ruff format apps/ config/
 
 # Linting
 ruff check apps/ config/
@@ -326,7 +310,7 @@ repos:
       - id: ruff
         args: [--fix]
       - id: ruff-format
-  
+
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.5.0
     hooks:
@@ -390,7 +374,7 @@ python_files = tests.py test_*.py *_tests.py
 python_classes = Test*
 python_functions = test_*
 testpaths = tests apps
-addopts = 
+addopts =
     --cov=apps
     --cov-report=html
     --cov-report=term-missing:skip-covered
@@ -408,7 +392,7 @@ markers =
 
 [coverage:run]
 source = apps
-omit = 
+omit =
     */migrations/*
     */tests.py
     */test_*.py
@@ -493,17 +477,17 @@ User = get_user_model()
 class UserFactory(DjangoModelFactory):
     class Meta:
         model = User
-    
+
     email = factory.Faker('email')
     first_name = factory.Faker('first_name')
     last_name = factory.Faker('last_name')
     is_active = True
-    
+
     @factory.post_generation
     def password(self, create, extracted, **kwargs):
         if not create:
             return
-        
+
         if extracted:
             self.set_password(extracted)
         else:
@@ -521,7 +505,7 @@ from tests.factories import UserFactory
 @pytest.mark.django_db
 class TestUserAPI:
     """Tests pour l'API utilisateurs."""
-    
+
     def test_user_registration(self, api_client):
         """Test création d'utilisateur via API."""
         url = reverse('user-list')
@@ -532,11 +516,11 @@ class TestUserAPI:
             'last_name': 'User'
         }
         response = api_client.post(url, data, format='json')
-        
+
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['email'] == data['email']
         assert 'password' not in response.data
-    
+
     def test_user_login(self, api_client, user):
         """Test authentification JWT."""
         url = reverse('token_obtain_pair')
@@ -545,24 +529,24 @@ class TestUserAPI:
             'password': 'testpass123'
         }
         response = api_client.post(url, data, format='json')
-        
+
         assert response.status_code == status.HTTP_200_OK
         assert 'access' in response.data
         assert 'refresh' in response.data
-    
+
     def test_user_detail_authenticated(self, authenticated_client, user):
         """Test récupération profil utilisateur authentifié."""
         url = reverse('user-detail', kwargs={'pk': user.pk})
         response = authenticated_client.get(url)
-        
+
         assert response.status_code == status.HTTP_200_OK
         assert response.data['email'] == user.email
-    
+
     def test_user_detail_unauthenticated(self, api_client, user):
         """Test accès refusé pour utilisateur non authentifié."""
         url = reverse('user-detail', kwargs={'pk': user.pk})
         response = api_client.get(url)
-        
+
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 ```
 
@@ -587,174 +571,344 @@ open htmlcov/index.html
 
 ---
 
-### Phase 4: Containerisation (Développement local)
+### Phase 4: Configuration Base de Données et Installation Locale
 
-#### 4.1 Créer Docker pour développement
+> **Note**: Cette phase n'utilise **pas Docker** pour le développement local afin de rester léger et simple. Le CI/CD (Phase 5) utilise Docker dans GitHub Actions, mais cela ne concerne pas votre machine locale.
 
-**Objectif**: Environnement de développement reproductible et simplifié.
+#### 4.1 Choix de la base de données en développement
 
-**Dockerfile**:
-```dockerfile
-FROM python:3.11-slim
+**Option 1 (Recommandée) : SQLite en local, PostgreSQL en production**
+- ✅ Simple et léger, aucune installation supplémentaire
+- ✅ Démarrage immédiat après `pip install`
+- ✅ Idéal pour prototypage et petite équipe
+- ⚠️ Nécessite attention aux différences SQL lors des migrations (éviter JSONField, ArrayField en dev)
 
-# Variables d'environnement
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+**Option 2 : PostgreSQL en local (cohérence dev/prod)**
+- ✅ Même base de données en développement et production
+- ✅ Tests de migrations réalistes
+- ✅ Toutes les features PostgreSQL disponibles
+- ❌ Installation et configuration requises
 
-# Dépendances système
-RUN apt-get update && apt-get install -y \
-    build-essential \
-    libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
+**Choix pour ce projet** : **SQLite en développement** (simplicité), **PostgreSQL en production** (Render).
 
-# Répertoire de travail
-WORKDIR /app
+#### 4.2 Configuration Base de Données
 
-# Copier requirements
-COPY requirements/base.txt requirements/local.txt /app/requirements/
+**Configuration settings/local.py** :
+```python
+from .base import *
 
-# Installer dépendances Python
-RUN pip install --upgrade pip && \
-    pip install -r requirements/local.txt
+DEBUG = True
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0']
 
-# Copier le projet
-COPY . /app/
+# SQLite pour développement (simple et léger)
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
+    }
+}
 
-# Créer utilisateur non-root
-RUN useradd -m -u 1000 django && chown -R django:django /app
-USER django
+# Cache en mémoire (pas de Redis requis en dev)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'unique-snowflake',
+    }
+}
 
-# Exposer port
-EXPOSE 8000
+# Email backend console
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
-# Commande par défaut
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# Development tools
+INSTALLED_APPS += [
+    'django_extensions',
+    'debug_toolbar',
+]
+
+MIDDLEWARE += [
+    'debug_toolbar.middleware.DebugToolbarMiddleware',
+]
+
+INTERNAL_IPS = ['127.0.0.1', 'localhost']
+
+# CORS permissif en dev
+CORS_ALLOW_ALL_ORIGINS = True
+
+# Logging verbeux
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'DEBUG',
+    },
+}
 ```
 
-**docker-compose.yml**:
-```yaml
-version: '3.9'
-
-services:
-  db:
-    image: postgres:15-alpine
-    environment:
-      POSTGRES_DB: django_dev
-      POSTGRES_USER: django
-      POSTGRES_PASSWORD: django
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U django"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  web:
-    build: .
-    command: python manage.py runserver 0.0.0.0:8000
-    volumes:
-      - .:/app
-    ports:
-      - "8000:8000"
-    environment:
-      - DEBUG=True
-      - DATABASE_URL=postgres://django:django@db:5432/django_dev
-      - REDIS_URL=redis://redis:6379/0
-      - DJANGO_SETTINGS_MODULE=config.settings.local
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    stdin_open: true
-    tty: true
-
-volumes:
-  postgres_data:
-```
-
-**.dockerignore**:
-```
-**/__pycache__
-**/*.pyc
-**/*.pyo
-**/*.pyd
-.Python
-env/
-venv/
-.venv/
-ENV/
-.git
-.gitignore
-.vscode
-.idea
-*.sqlite3
-*.log
-.coverage
-htmlcov/
-.pytest_cache/
-node_modules/
-.env
-.env.local
-```
-
-**Commandes Docker**:
-```bash
-# Construire et lancer
-docker-compose up --build
-
-# Lancer en arrière-plan
-docker-compose up -d
-
-# Voir les logs
-docker-compose logs -f web
-
-# Exécuter commandes Django
-docker-compose exec web python manage.py migrate
-docker-compose exec web python manage.py createsuperuser
-docker-compose exec web pytest
-
-# Arrêter
-docker-compose down
-
-# Nettoyer volumes
-docker-compose down -v
-```
-
-#### 4.2 Configurer PostgreSQL
-
-**Configuration** (`config/settings/base.py`):
+**Configuration settings/base.py** :
 ```python
 import environ
 import dj_database_url
 
 env = environ.Env()
 
+# Base de données (PostgreSQL en production, override dans local.py/production.py)
 DATABASES = {
     'default': dj_database_url.config(
-        default='postgres://django:django@localhost:5432/django_dev',
+        default='sqlite:///db.sqlite3',  # Fallback SQLite
         conn_max_age=600,
         conn_health_checks=True,
     )
 }
 ```
 
-**Fichier `.env.example`**:
+#### 4.3 Installation PostgreSQL Locale (Optionnel - Option 2)
+
+Si vous préférez PostgreSQL même en développement :
+
+**Windows** :
+1. Télécharger PostgreSQL 15+ depuis https://www.postgresql.org/download/windows/
+2. Installer avec pgAdmin 4 inclus
+3. Créer base de données via pgAdmin ou SQL Shell :
+   ```sql
+   CREATE DATABASE django_dev;
+   CREATE USER django WITH PASSWORD 'django';
+   GRANT ALL PRIVILEGES ON DATABASE django_dev TO django;
+   ```
+
+**macOS** :
+```bash
+# Avec Homebrew
+brew install postgresql@15
+brew services start postgresql@15
+
+# Créer base et utilisateur
+createdb django_dev
+psql django_dev -c "CREATE USER django WITH PASSWORD 'django';"
+psql django_dev -c "GRANT ALL PRIVILEGES ON DATABASE django_dev TO django;"
+```
+
+**Linux (Ubuntu/Debian)** :
+```bash
+sudo apt update
+sudo apt install postgresql postgresql-contrib
+sudo systemctl start postgresql
+
+# Créer base et utilisateur
+sudo -u postgres createdb django_dev
+sudo -u postgres psql -c "CREATE USER django WITH PASSWORD 'django';"
+sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE django_dev TO django;"
+```
+
+**Puis mettre à jour .env** :
+```env
+DATABASE_URL=postgres://django:django@localhost:5432/django_dev
+```
+
+#### 4.4 Installation Redis Locale (Optionnel)
+
+**Si vous avez besoin de Redis en développement** :
+
+**Windows** :
+- Via WSL2 : `wsl -d Ubuntu` puis `sudo apt install redis-server && sudo service redis-server start`
+- Ou télécharger depuis : https://github.com/microsoftarchive/redis/releases
+
+**macOS** :
+```bash
+brew install redis
+brew services start redis
+```
+
+**Linux** :
+```bash
+sudo apt install redis-server
+sudo systemctl start redis
+```
+
+**Alternative sans Redis en dev** (déjà configuré dans local.py) :
+```python
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+    }
+}
+```
+
+#### 4.5 Scripts d'Initialisation Automatique
+
+**Script Windows** (`scripts/setup_local.bat`) :
+```batch
+@echo off
+echo ================================================
+echo   Configuration Environnement Django Local
+echo ================================================
+echo.
+
+REM Vérifier si Python est installé
+python --version >nul 2>&1
+if errorlevel 1 (
+    echo [ERREUR] Python n'est pas installé ou pas dans PATH
+    echo Installez Python 3.11+ depuis https://www.python.org/downloads/
+    pause
+    exit /b 1
+)
+
+REM Créer environnement virtuel
+if not exist ".venv" (
+    echo [1/6] Creation environnement virtuel...
+    python -m venv .venv
+) else (
+    echo [1/6] Environnement virtuel deja present
+)
+
+REM Activer environnement
+echo [2/6] Activation environnement virtuel...
+call .venv\Scripts\activate.bat
+
+REM Installer dépendances
+echo [3/6] Installation des dependances...
+python -m pip install --upgrade pip --quiet
+pip install -r requirements\local.txt --quiet
+
+REM Configuration .env
+if not exist ".env" (
+    echo [4/6] Creation fichier .env...
+    copy .env.example .env >nul
+    echo SECRET_KEY=dev-secret-key-change-in-production>> .env
+) else (
+    echo [4/6] Fichier .env deja present
+)
+
+REM Migrations
+echo [5/6] Application des migrations...
+python manage.py migrate --noinput
+
+REM Pre-commit hooks
+echo [6/6] Installation pre-commit hooks...
+pre-commit install
+
+echo.
+echo ================================================
+echo   CONFIGURATION TERMINEE !
+echo ================================================
+echo.
+echo Prochaines etapes :
+echo   1. Creer un superutilisateur : python manage.py createsuperuser
+echo   2. Lancer le serveur         : python manage.py runserver
+echo   3. Lancer les tests          : pytest
+echo.
+pause
+```
+
+**Script Linux/macOS** (`scripts/setup_local.sh`) :
+```bash
+#!/bin/bash
+set -e
+
+echo "================================================"
+echo "  Configuration Environnement Django Local"
+echo "================================================"
+echo ""
+
+# Vérifier Python
+if ! command -v python3 &> /dev/null; then
+    echo "[ERREUR] Python 3 n'est pas installé"
+    echo "Installez Python 3.11+ depuis https://www.python.org/downloads/"
+    exit 1
+fi
+
+# Environnement virtuel
+if [ ! -d ".venv" ]; then
+    echo "[1/6] Création environnement virtuel..."
+    python3 -m venv .venv
+else
+    echo "[1/6] Environnement virtuel déjà présent"
+fi
+
+# Activer environnement
+echo "[2/6] Activation environnement virtuel..."
+source .venv/bin/activate
+
+# Installer dépendances
+echo "[3/6] Installation des dépendances..."
+pip install --upgrade pip --quiet
+pip install -r requirements/local.txt --quiet
+
+# Fichier .env
+if [ ! -f ".env" ]; then
+    echo "[4/6] Création fichier .env..."
+    cp .env.example .env
+    # Générer SECRET_KEY aléatoire
+    SECRET_KEY=$(python -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())')
+    echo "SECRET_KEY=$SECRET_KEY" >> .env
+else
+    echo "[4/6] Fichier .env déjà présent"
+fi
+
+# Migrations
+echo "[5/6] Application des migrations..."
+python manage.py migrate --noinput
+
+# Pre-commit
+echo "[6/6] Installation pre-commit hooks..."
+pre-commit install
+
+echo ""
+echo "================================================"
+echo "  CONFIGURATION TERMINÉE !"
+echo "================================================"
+echo ""
+echo "Prochaines étapes :"
+echo "  1. Créer un superutilisateur : python manage.py createsuperuser"
+echo "  2. Lancer le serveur         : python manage.py runserver"
+echo "  3. Lancer les tests          : pytest"
+echo ""
+```
+
+**Rendre exécutable (Linux/macOS)** :
+```bash
+chmod +x scripts/setup_local.sh
+```
+
+#### 4.6 Initialisation Manuelle Projet Local
+
+Si vous préférez les commandes manuelles :
+
+```bash
+# 1. Créer et activer environnement virtuel
+python -m venv .venv
+.venv\Scripts\activate      # Windows
+source .venv/bin/activate   # macOS/Linux
+
+# 2. Installer dépendances
+pip install --upgrade pip
+pip install -r requirements/local.txt
+
+# 3. Configuration environnement
+copy .env.example .env      # Windows
+cp .env.example .env        # macOS/Linux
+# Éditer .env et définir SECRET_KEY
+
+# 4. Appliquer migrations
+python manage.py migrate
+
+# 5. Créer superutilisateur
+python manage.py createsuperuser
+
+# 6. Installer pre-commit hooks
+pre-commit install
+
+# 7. Lancer serveur de développement
+python manage.py runserver
+```
+
+#### 4.7 Fichier .env.example mis à jour
+
 ```env
 # Django
 DEBUG=True
@@ -762,22 +916,66 @@ SECRET_KEY=your-secret-key-change-in-production
 DJANGO_SETTINGS_MODULE=config.settings.local
 ALLOWED_HOSTS=localhost,127.0.0.1
 
-# Database
-DATABASE_URL=postgres://django:django@localhost:5432/django_dev
+# Database (décommenter pour PostgreSQL local)
+# DATABASE_URL=postgres://django:django@localhost:5432/django_dev
 
-# Redis
-REDIS_URL=redis://localhost:6379/0
+# Redis (décommenter si Redis installé localement)
+# REDIS_URL=redis://localhost:6379/0
 
 # Email (développement)
 EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 
 # API
 CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080
+
+# Sentry (laisser vide en dev)
+SENTRY_DSN=
+```
+
+#### 4.8 Commandes Utiles Développement
+
+```bash
+# Lancer serveur
+python manage.py runserver
+
+# Lancer sur autre port
+python manage.py runserver 8080
+
+# Accessible sur réseau local
+python manage.py runserver 0.0.0.0:8000
+
+# Shell Django
+python manage.py shell
+
+# Shell Django amélioré (avec django-extensions)
+python manage.py shell_plus
+
+# Créer nouvelle app
+python manage.py startapp nom_app apps/nom_app
+
+# Lancer tests
+pytest
+pytest -v                    # Verbose
+pytest --cov                 # Avec coverage
+pytest -n auto              # Parallèle
+pytest tests/test_users.py  # Fichier spécifique
+
+# Formater code
+ruff format apps/ config/ tests/
+
+# Linter
+ruff check apps/ config/
+ruff check --fix apps/ config/
+
+# Pre-commit sur tous les fichiers
+pre-commit run --all-files
 ```
 
 ---
 
 ### Phase 5: CI/CD Pipeline (GitHub Actions)
+
+> **Note importante** : Le CI/CD utilise Docker (services PostgreSQL/Redis) car il s'exécute sur les runners GitHub dans le cloud. Cela n'a **aucun impact** sur votre environnement de développement local qui n'utilise pas Docker. Cette configuration est standard et recommandée pour les tests automatisés.
 
 #### 5.1 Workflow GitHub Actions - Tests et Linting
 
@@ -798,31 +996,31 @@ jobs:
   lint:
     name: Code Quality
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: 'pip'
-      
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements/local.txt
-      
+
       - name: Lint with Ruff
         run: ruff check apps/ config/
-      
+
       - name: Format check with Black
         run: black --check apps/ config/
-      
+
       - name: Import sort check
         run: isort --check-only apps/ config/
-      
+
       - name: Type check with mypy
         run: mypy apps/ config/
         continue-on-error: true
@@ -830,11 +1028,11 @@ jobs:
   test:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
-    
+
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
-    
+
     services:
       postgres:
         image: postgres:15
@@ -849,7 +1047,7 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
-      
+
       redis:
         image: redis:7
         options: >-
@@ -859,35 +1057,35 @@ jobs:
           --health-retries 5
         ports:
           - 6379:6379
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v4
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
-      
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements/local.txt
-      
+
       - name: Run migrations
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
           REDIS_URL: redis://localhost:6379/0
         run: python manage.py migrate
-      
+
       - name: Run tests with coverage
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
           REDIS_URL: redis://localhost:6379/0
           SECRET_KEY: test-secret-key-for-ci
         run: pytest --cov --cov-report=xml --cov-report=term-missing
-      
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3
         with:
@@ -897,30 +1095,30 @@ jobs:
   security:
     name: Security Checks
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: 'pip'
-      
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install bandit safety
-      
+
       - name: Security check with Bandit
         run: bandit -r apps/ config/ -ll
         continue-on-error: true
-      
+
       - name: Check dependencies with Safety
         run: safety check --json
         continue-on-error: true
-      
+
       - name: Scan for secrets with TruffleHog
         uses: trufflesecurity/trufflehog@main
         with:
@@ -945,17 +1143,17 @@ jobs:
   deploy:
     name: Deploy to ${{ github.ref == 'refs/heads/main' && 'Production' || 'Staging' }}
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
       - name: Deploy to Render
         uses: johnbeynon/render-deploy-action@v0.0.8
         with:
           service-id: ${{ github.ref == 'refs/heads/main' && secrets.RENDER_SERVICE_ID_PROD || secrets.RENDER_SERVICE_ID_STAGING }}
           api-key: ${{ secrets.RENDER_API_KEY }}
-      
+
       - name: Notify deployment
         if: always()
         run: |
@@ -1705,8 +1903,7 @@ pytest -n auto
 
 ```bash
 # Formater le code
-black apps/ config/
-isort apps/ config/
+ruff format apps/ config/
 
 # Linter
 ruff check apps/ config/
@@ -1932,10 +2129,10 @@ from drf_spectacular.views import (
 urlpatterns = [
     # API Schema
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
-    
+
     # Swagger UI
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
-    
+
     # ReDoc
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
 ]
@@ -1950,7 +2147,7 @@ class UserViewSet(viewsets.ModelViewSet):
     """
     ViewSet pour gérer les utilisateurs.
     """
-    
+
     @extend_schema(
         summary="Liste des utilisateurs",
         description="Récupère la liste paginée de tous les utilisateurs.",
@@ -2504,7 +2701,7 @@ Répéter pour `develop`
   ```python
   # config/celery.py
   from celery import Celery
-  
+
   app = Celery('config')
   app.config_from_object('django.conf:settings', namespace='CELERY')
   app.autodiscover_tasks()
@@ -2557,7 +2754,7 @@ Répéter pour `develop`
 - **Usage**:
   ```python
   from waffle import flag_is_active
-  
+
   if flag_is_active(request, 'new_feature'):
       # Nouvelle fonctionnalité
   else:
